@@ -1,7 +1,8 @@
+
 // ==UserScript==
 // @name         Journal Viewer
 // @namespace    https://foolishfox.cn
-// @version      1.3.1
+// @version      1.4.0
 // @description  Optimize the online reading experience of journal articles
 // @author       YiHui-Liu (foolishfox)
 // @match        https://journals.aps.org/*
@@ -10,85 +11,178 @@
 // @match        https://www.mdpi.com/*-*/*
 // @match        https://iopscience.iop.org/article/*
 // @match        https://www.annualreviews.org/content/journals/*/*
+// @match        https://academic.oup.com/*/article/*
 // @icon         https://asset.foolishfox.cn/2024/08/16/66bedd73836f7.png
 // @grant        none
+// @run-at       document-end
 // @license      GPL-3.0
-// @downloadURL https://update.greasyfork.org/scripts/503800/Journal%20Viewer.user.js
-// @updateURL https://update.greasyfork.org/scripts/503800/Journal%20Viewer.meta.js
+// @downloadURL  https://update.greasyfork.org/scripts/503800/Journal%20Viewer.user.js
+// @updateURL    https://update.greasyfork.org/scripts/503800/Journal%20Viewer.meta.js
 // ==/UserScript==
-
-function remove_science_direct() {
-    // Science Direct
-    console.log("Remove SideBar at Science Direct...");
-    let journal = document.getElementsByClassName("publication-details-area")[0];
-    if (journal) journal.remove();
-    let body = document.getElementsByClassName("body-area")[0];
-    if (body) body.style.gridColumn = '2/13'
-    let outline = document.getElementsByClassName("outline-area")[0];
-    if (outline) outline.remove();
-    let assistant = document.getElementById("reading-assistant-main-body-section");
-    if (assistant) assistant.remove();
-    assistant = document.getElementById("reading-assistant-container");
-    if (assistant) assistant.remove();
-}
 
 (function () {
     'use strict';
 
-    // Old APS
-    let aps_sidebar = document.getElementById("article-sidebar");
-    if (aps_sidebar) { aps_sidebar.remove(); }
-    let aps_content = document.getElementById("article-content");
-    if (aps_content) { aps_content.style.width = "100%"; }
+    const styles = {
 
-    // New APS
-    let aps_sidebar_n = document.getElementById("sidebar-wrapper");
-    if (aps_sidebar_n) { aps_sidebar_n.remove(); }
-    let aps_body = document.getElementById("article-body");
-    if (aps_body) {
-        aps_body.style.margin = "0 auto";
-        aps_body.style.maxWidth = "100%";
+        // APS (Old & New)
+        "journals.aps.org": `
+            #article-sidebar,
+            #sidebar-wrapper {
+                display: none !important;
+            }
+
+            #article-content {
+                width: 100% !important;
+            }
+
+            #article-body {
+                margin: 0 auto !important;
+                max-width: 100% !important;
+            }
+        `,
+
+        // Science Direct
+        "www.sciencedirect.com": `
+            .publication-details-area,
+            .outline-area,
+            #reading-assistant-main-body-section,
+            #reading-assistant-container {
+                display: none !important;
+            }
+
+            .body-area {
+                grid-column: 2 / 13 !important;
+                min-width: 0 !important;
+            }
+        `,
+
+        // Nature
+        "www.nature.com": `
+            .c-article-extras.u-hide-print {
+                display: none !important;
+            }
+
+            .c-article-main-column {
+                width: 100% !important;
+                max-width: none !important;
+            }
+        `,
+
+        // MDPI
+        "www.mdpi.com": `
+            .middle-column__help {
+                display: none !important;
+            }
+
+            .middle-column__main {
+                margin-right: 0 !important;
+            }
+        `,
+
+        // IOP Science
+        "iopscience.iop.org": `
+            .content-grid {
+                grid-template-columns:
+                    [full-width-start breakout-left-start] 2.5%
+                    [content-start breakout-right-start] 95%
+                    [content-end breakout-left-end] 2.5%
+                    [full-width-end breakout-right-end] !important;
+            }
+
+            #page-content {
+                width: 100% !important;
+            }
+        `,
+
+        // Annual Reviews
+        "www.annualreviews.org": `
+            #sidebar_right {
+                display: none !important;
+            }
+
+            #main-content-container {
+                width: 100% !important;
+            }
+
+            #bellowheadercontainer {
+                width: 90% !important;
+            }
+        `,
+
+        // Oxford Academic (OUP)
+        "academic.oup.com": `
+            #Sidebar {
+                display: none !important;
+            }
+
+            #ContentColumn {
+                max-width: none !important;
+                min-width: 0 !important;
+                box-sizing: border-box !important;
+            }
+
+            #ContentColumn .content-inner-wrap {
+                width: 100% !important;
+                max-width: none !important;
+                padding-left: 30px !important;
+                padding-right: 30px !important;
+                box-sizing: border-box !important;
+            }
+
+            @media screen and (min-width: 1024px) {
+                #ContentColumn {
+                    width: calc(100% - 240px) !important;
+                    flex: 1 1 0% !important;
+                    margin-right: 0 !important;
+                }
+            }
+
+            @media screen and (max-width: 1023px) {
+                #ContentColumn {
+                    width: 100% !important;
+                    margin-right: 0 !important;
+                }
+
+                #ContentColumn .content-inner-wrap {
+                    padding-left: 0 !important;
+                    padding-right: 0 !important;
+                }
+            }
+        `
+    };
+
+    // Inject stylesheet
+    function injectStyle(css) {
+        const style = document.createElement("style");
+        style.id = "journal-viewer-style";
+        style.textContent = css;
+        document.head.appendChild(style);
     }
 
-    // Nature
-    let nature_sidebar = document.getElementsByClassName("c-article-extras u-hide-print")[0];
-    if (nature_sidebar) { nature_sidebar.remove(); }
-    let nature_content = document.getElementsByClassName("c-article-main-column u-float-left js-main-column")[0];
-    if (nature_content) { nature_content.style.width = "100%"; }
+    // Apply site-specific styles
+    const hostname = location.hostname;
+    const css = styles[hostname];
 
-    // MDPI
-    let mdpi_help = document.getElementsByClassName("middle-column__help")[0];
-    if (mdpi_help) { mdpi_help.remove(); }
-    let mdpi_main = document.getElementsByClassName("middle-column__main ")[0];
-    if (mdpi_main) { mdpi_main.style.marginRight = 0; }
+    if (!css) return;
 
-    // Science Direct
-    // window.onload = function() {
-    //     remove_science_direct();
-    // }
-    setTimeout(remove_science_direct, 10000);
+    injectStyle(css);
 
-    // IOP Science
-    let iop_grid = document.getElementsByClassName("content-grid")[0];
-    if (iop_grid) { iop_grid.style.gridTemplateColumns = "[full-width-start breakout-left-start] 2.5% [content-start breakout-right-start] 95% [content-end breakout-left-end] 2.5% [full-width-end breakout-right-end]"; }
-    let iop_content = document.getElementById("page-content");
-    if (iop_content) { iop_content.style.width = "100%"; }
-    let iop_right_sidebar = document.getElementsByClassName("da2 ta2");
-    if (iop_right_sidebar) {
-        for (const item in iop_right_sidebar) {
-            if (typeof (iop_right_sidebar[item]) !== "object") continue;
-            iop_right_sidebar[item].style.width = "15%";
-            iop_right_sidebar[item].style.marginLeft = "85%";
+    // IOP Science: preserve original column selection
+    if (hostname === "iopscience.iop.org") {
+        const rightSidebar = document.querySelectorAll(".da2.ta2");
+
+        for (const item of rightSidebar) {
+            item.style.setProperty("width", "15%", "important");
+            item.style.setProperty("margin-left", "85%", "important");
+        }
+
+        const leftMain = document.querySelectorAll(".da1.ta1")[1];
+
+        if (leftMain) {
+            leftMain.style.setProperty("width", "82.5%", "important");
         }
     }
-    let iop_left_main = document.getElementsByClassName("da1 ta1")[1];
-    if (iop_left_main) { iop_left_main.style.width = "82.5%"; }
 
-    // Annual Review
-    let ar_sidebar = document.getElementById("sidebar_right");
-    if (ar_sidebar) { ar_sidebar.remove(); }
-    let ar_content = document.getElementById("main-content-container");
-    if (ar_content) { ar_content.style.width = "100%"; }
-    let ar_topdiv = document.getElementById("bellowheadercontainer");
-    if (ar_topdiv) { ar_topdiv.style.width = "90%"; }
+    console.log(`[Journal Viewer] Optimized ${hostname}`);
 })();
